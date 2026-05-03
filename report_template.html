@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Endpoint Security Report</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@700;800&display=swap');
+    :root { --bg:#050A0F; --surface:#0B1520; --border:rgba(0,200,120,0.15); --green:#00C878; --red:#FF4444; --amber:#FFB800; --blue:#3B9EFF; --text:#E8F4F0; --text-dim:rgba(232,244,240,0.5); }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:var(--bg); color:var(--text); font-family:"JetBrains Mono",monospace; font-size:13px; padding:40px; }
+    h1 { font-family:"Syne",sans-serif; font-size:28px; color:var(--green); margin-bottom:4px; }
+    .meta { color:var(--text-dim); font-size:11px; margin-bottom:40px; }
+    .section { margin-bottom:40px; }
+    .section-title { font-family:"Syne",sans-serif; font-size:14px; color:var(--green); letter-spacing:0.1em; text-transform:uppercase; border-bottom:1px solid var(--border); padding-bottom:8px; margin-bottom:16px; }
+    .scores { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:40px; }
+    .score-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:24px; text-align:center; }
+    .score-val { font-family:"Syne",sans-serif; font-size:42px; font-weight:800; }
+    .score-label { font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; }
+    .green{color:var(--green);} .red{color:var(--red);} .amber{color:var(--amber);} .blue{color:var(--blue);}
+    table { width:100%; border-collapse:collapse; }
+    th { text-align:left; padding:10px 14px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); border-bottom:1px solid var(--border); }
+    td { padding:10px 14px; border-bottom:1px solid rgba(0,200,120,0.05); font-size:12px; }
+    tr:hover td { background:rgba(0,200,120,0.03); }
+    .badge { display:inline-block; padding:2px 8px; border-radius:3px; font-size:10px; font-weight:700; }
+    .badge-green  { background:rgba(0,200,120,0.12);  color:var(--green); border:1px solid rgba(0,200,120,0.3); }
+    .badge-red    { background:rgba(255,68,68,0.12);   color:var(--red);   border:1px solid rgba(255,68,68,0.3); }
+    .badge-amber  { background:rgba(255,184,0,0.12);   color:var(--amber); border:1px solid rgba(255,184,0,0.3); }
+    .badge-blue   { background:rgba(59,158,255,0.12);  color:var(--blue);  border:1px solid rgba(59,158,255,0.3); }
+    .action-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:12px; }
+    .action-header { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+    .action-finding { color:var(--text); margin-bottom:8px; }
+    .action-fix { color:var(--green); font-size:12px; margin-bottom:8px; }
+    .action-steps { color:var(--text-dim); font-size:11px; padding-left:16px; }
+    .action-steps li { margin-bottom:3px; }
+    .tls-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .tls-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; }
+    .tls-label { font-size:10px; color:var(--text-dim); text-transform:uppercase; margin-bottom:4px; }
+    .tls-val { font-size:14px; font-weight:700; }
+    .footer { margin-top:60px; padding-top:20px; border-top:1px solid var(--border); color:var(--text-dim); font-size:11px; }
+  </style>
+</head>
+<body>
+  <h1>🛡️ Endpoint Security Report</h1>
+  <div class="meta">Target: {{ target }} &nbsp;|&nbsp; Generated: {{ timestamp }}</div>
+
+  <div class="scores">
+    <div class="score-card">
+      <div class="score-val red">{{ score_before }}</div>
+      <div class="score-label">Risk Score Before</div>
+    </div>
+    <div class="score-card">
+      <div class="score-val green">{{ score_after }}</div>
+      <div class="score-label">Risk Score After</div>
+    </div>
+    <div class="score-card">
+      <div class="score-val amber">{{ breach_before }}%</div>
+      <div class="score-label">Breach Impact Before</div>
+    </div>
+    <div class="score-card">
+      <div class="score-val green">-{{ reduction_pct }}%</div>
+      <div class="score-label">Breach Impact Reduced</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Port Scan Findings</div>
+    {% if scan_findings %}
+    <table>
+      <tr><th>Port</th><th>Protocol</th><th>Service</th><th>Version</th><th>Risk</th><th>CVE</th><th>Reason</th></tr>
+      {% for f in scan_findings %}
+      <tr>
+        <td>{{ f.port }}</td>
+        <td>{{ f.proto }}</td>
+        <td>{{ f.service }}</td>
+        <td style="color:var(--text-dim)">{{ f.version }}</td>
+        <td>
+          {% if f.risk == "CRITICAL" %}<span class="badge badge-red">CRITICAL</span>
+          {% elif f.risk == "HIGH" %}<span class="badge badge-amber">HIGH</span>
+          {% elif f.risk == "MED" %}<span class="badge badge-blue">MED</span>
+          {% else %}<span class="badge badge-green">LOW</span>{% endif %}
+        </td>
+        <td style="color:var(--red)">{{ f.cve or "—" }}</td>
+        <td style="color:var(--text-dim)">{{ f.reason }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p style="color:var(--green);padding:16px 0">✓ No open risky ports detected.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <div class="section-title">Malware Hash Detection</div>
+    {% if malware_findings %}
+    <table>
+      <tr><th>File</th><th>Hash (MD5)</th><th>Threat</th><th>Severity</th></tr>
+      {% for m in malware_findings %}
+      <tr>
+        <td>{{ m.file }}</td>
+        <td style="color:var(--text-dim)">{{ m.hash }}</td>
+        <td style="color:var(--red)">{{ m.name }}</td>
+        <td><span class="badge badge-red">{{ m.severity }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p style="color:var(--green);padding:16px 0">✓ No malware detected in scanned files.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <div class="section-title">Encryption Protocol Analysis</div>
+    <div class="tls-grid">
+      <div class="tls-card">
+        <div class="tls-label">TLS Version</div>
+        <div class="tls-val" style="color:var(--blue)">{{ tls.version or "N/A" }}</div>
+      </div>
+      <div class="tls-card">
+        <div class="tls-label">Cipher Suite</div>
+        <div class="tls-val" style="color:var(--text)">{{ tls.cipher or "N/A" }}</div>
+      </div>
+      <div class="tls-card">
+        <div class="tls-label">Weak Cipher</div>
+        <div class="tls-val" style="color:{% if tls.weak %}var(--red){% else %}var(--green){% endif %}">
+          {% if tls.weak %}YES — REMEDIATE{% else %}NO — OK{% endif %}
+        </div>
+      </div>
+      <div class="tls-card">
+        <div class="tls-label">Certificate Expiry</div>
+        <div class="tls-val" style="color:{% if tls.expired %}var(--red){% else %}var(--green){% endif %}">
+          {{ tls.expiry or "N/A" }}{% if tls.expired %} — EXPIRED{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Incident Response Workflow</div>
+    {% for action in actions %}
+    <div class="action-card">
+      <div class="action-header">
+        {% if action.severity == "CRITICAL" %}<span class="badge badge-red">CRITICAL</span>
+        {% elif action.severity == "HIGH" %}<span class="badge badge-amber">HIGH</span>
+        {% elif action.severity == "MED" %}<span class="badge badge-blue">MED</span>
+        {% else %}<span class="badge badge-green">LOW</span>{% endif %}
+        <span class="badge badge-blue">{{ action.type }}</span>
+        {% if action.cve %}<span style="color:var(--red);font-size:11px">{{ action.cve }}</span>{% endif %}
+      </div>
+      <div class="action-finding">{{ action.finding }}</div>
+      <div class="action-fix">→ {{ action.remediation }}</div>
+      <ul class="action-steps">
+        {% for step in action.steps %}
+        <li>{{ step }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="footer">
+    Endpoint Security Analyzer v1.0 &nbsp;|&nbsp; Harsh Singh &nbsp;|&nbsp; Python + Nmap + XDR Prototype
+  </div>
+</body>
+</html>
