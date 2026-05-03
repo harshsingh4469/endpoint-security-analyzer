@@ -1,0 +1,5 @@
+venv/
+*.pyc
+__pycache__/
+report_*.html
+.DS_Store
